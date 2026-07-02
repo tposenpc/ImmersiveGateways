@@ -2,6 +2,7 @@ package net.conczin.immersive_gateways.block;
 
 import net.conczin.immersive_gateways.BlockEntityTypes;
 import net.conczin.immersive_gateways.Sounds;
+import net.conczin.immersive_gateways.compat.ImmersivePortalsBridge;
 import net.conczin.immersive_gateways.data.PortalDataManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,6 +25,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector2f;
 import org.joml.Vector3d;
@@ -204,6 +206,10 @@ public class GatewayBlockEntity extends BlockEntity {
             entity.sendSystemMessage(Component.translatable("immersive_gateways.not_loaded_yet"));
             return;
         }
+        ImmersivePortalsBridge bridge = ImmersivePortalsBridge.get();
+        if (bridge != null) {
+            bridge.upsertLinkedPortal(level, pair);
+        }
 
         // Hide the transition
         if (entity instanceof LivingEntity livingEntity) {
@@ -232,7 +238,16 @@ public class GatewayBlockEntity extends BlockEntity {
 
         // Teleport
         level.getServer().execute(() -> {
-            teleportEntity(level, entity, targetX, targetY, targetZ, finalTargetYRot, entity.getXRot());
+            boolean teleported = bridge != null && bridge.teleportEntity(
+                    level,
+                    entity,
+                    new Vec3(targetX, targetY, targetZ),
+                    finalTargetYRot,
+                    entity.getXRot()
+            );
+            if (!teleported) {
+                teleportEntity(level, entity, targetX, targetY, targetZ, finalTargetYRot, entity.getXRot());
+            }
 
             // Sound
             level.playSound(null, pair.first().boundingBox().getCenter(), Sounds.GATEWAY, SoundSource.BLOCKS, 1.0f, 1.0f);
